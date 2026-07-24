@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rainbow Pup — the puppy pet game</title>
+<style>
+  :root{
+    --bg-top:#FDEFEA;
+    --bg-bottom:#E6E9FD;
+    --card:#FFFFFF;
+    --ink:#3A3358;
+    --ink-soft:#6E668C;
+    --hunger:#FFB84D;
+    --happy:#FF6FA5;
+    --clean:#4FC3E8;
+    --energy:#7ED957;
+    --danger:#FF5A5A;
+    --ground:#EDE7FF;
+    --fur-color:#FF7CA3;
+    --fur-dark:#F45C8C;
+    --room-bg: radial-gradient(ellipse at center 65%, var(--ground) 0%, rgba(237,231,255,0) 70%);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+    color:var(--ink);
+    padding:24px;
+  }
+  .game{
+    width:430px;
+    max-width:100%;
+    background:var(--card);
+    border-radius:32px;
+    box-shadow:0 20px 50px rgba(58,51,88,0.18);
+    padding:18px 18px 12px;
+  }
+  .topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:6px;
+  }
+  .name-wrap{ display:flex; flex-direction:column; }
+  .pup-name{ font-size:21px; font-weight:800; }
+  .pup-title{ font-size:12px; color:var(--ink-soft); font-weight:600; }
+  .xp-track{
+    width:100px; height:6px; background:#F1EEFD; border-radius:999px; overflow:hidden; margin-top:4px;
+  }
+  .xp-fill{ height:100%; background:linear-gradient(90deg,#7ED957,#4FC3E8); border-radius:999px; transition:width .3s ease; }
+  .coins{
+    background:#FFF3D6; color:#8A6A00; padding:6px 12px; border-radius:999px;
+    font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px; white-space:nowrap;
+  }
+
+  .sick-banner{
+    background:#FFECEC; color:#B23B3B; font-size:12px; font-weight:700;
+    padding:8px 12px; border-radius:14px; margin-bottom:10px; cursor:pointer;
+    display:flex; align-items:center; gap:8px;
+  }
+  .hidden{ display:none !important; }
+
+  .stage{
+    position:relative;
+    margin:10px 0 16px;
+    background: var(--room-bg);
+    border-radius:24px;
+    height:250px;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    overflow:hidden;
+  }
+  .bubble{
+    position:absolute; top:8px; left:50%; transform:translateX(-50%);
+    background:#fff; border:2px solid #F1EEFD; padding:8px 14px; border-radius:16px;
+    font-size:13px; font-weight:600; box-shadow:0 6px 16px rgba(58,51,88,0.12);
+    max-width:88%; text-align:center; opacity:0; transition:opacity .25s ease; pointer-events:none; z-index:5;
+  }
+  .bubble.show{ opacity:1; }
+  .shadow-oval{
+    position:absolute; bottom:26px; width:150px; height:22px;
+    background:rgba(58,51,88,0.15); border-radius:50%; filter:blur(2px);
+  }
+  #pupSvg{
+    width:200px; height:200px; margin-bottom:18px;
+    transform-origin:center bottom;
+    animation:breathe 2.6s ease-in-out infinite;
+    transition:width .4s ease, height .4s ease;
+    cursor:pointer;
+  }
+  #pupSvg.stage-young{ width:220px; height:220px; }
+  #pupSvg.stage-adult{ width:245px; height:245px; }
+  #pupSvg.bounce{ animation:bounce .5s ease; }
+  #pupSvg.shake{ animation:shake .4s ease; }
+  #pupSvg.zzz{ animation:sleepy 3s ease-in-out infinite; }
+  #pupSvg.sick{ filter:saturate(0.5) brightness(0.92); }
+
+  @keyframes breathe{ 0%,100%{transform:scale(1);} 50%{transform:scale(1.03);} }
+  @keyframes bounce{
+    0%{transform:translateY(0) scale(1);} 30%{transform:translateY(-24px) scale(1.05);}
+    55%{transform:translateY(0) scale(0.97);} 75%{transform:translateY(-8px);} 100%{transform:translateY(0) scale(1);}
+  }
+  @keyframes shake{ 0%,100%{transform:rotate(0deg);} 25%{transform:rotate(-6deg);} 75%{transform:rotate(6deg);} }
+  @keyframes sleepy{ 0%,100%{transform:scale(1) rotate(0deg);} 50%{transform:scale(1.02) rotate(-1deg);} }
+
+  .fur-group{ }
+  .fur-group.rainbow-on{ animation:rainbow 7s linear infinite; }
+  @keyframes rainbow{ 0%{filter:hue-rotate(0deg);} 100%{filter:hue-rotate(360deg);} }
+
+  .tail{ transform-origin:218px 175px; animation:wag 0.6s ease-in-out infinite; }
+  @keyframes wag{ 0%,100%{transform:rotate(0deg);} 50%{transform:rotate(18deg);} }
+
+  .zParticle{
+    position:absolute; font-size:20px; font-weight:700; color:var(--ink-soft);
+    opacity:0; animation:floatUp 2.4s ease-in infinite;
+  }
+  @keyframes floatUp{ 0%{opacity:0; transform:translate(0,0);} 15%{opacity:1;} 100%{opacity:0; transform:translate(20px,-70px);} }
+
+  .sparkle{ position:absolute; font-size:16px; opacity:0; animation:sparkleFloat 1s ease-out; }
+  @keyframes sparkleFloat{ 0%{opacity:0; transform:translateY(0) scale(0.5);} 30%{opacity:1;} 100%{opacity:0; transform:translateY(-40px) scale(1.1);} }
+
+  .poop{
+    position:absolute; bottom:30px; font-size:22px; cursor:pointer;
+    animation:poopIn .3s ease;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+  }
+  @keyframes poopIn{ 0%{transform:scale(0);} 100%{transform:scale(1);} }
+
+  .heart-pop{
+    position:absolute; font-size:18px; color:var(--happy); opacity:0;
+    animation:heartFloat 1s ease-out; pointer-events:none;
+  }
+  @keyframes heartFloat{ 0%{opacity:0; transform:translateY(0);} 30%{opacity:1;} 100%{opacity:0; transform:translateY(-50px);} }
+
+  .stats{ display:grid; grid-template-columns:1fr 1fr; gap:9px 14px; margin-bottom:14px; }
+  .stat{ display:flex; align-items:center; gap:8px; }
+  .stat-icon{ font-size:17px; width:20px; text-align:center; }
+  .stat-track{ flex:1; height:10px; background:#F1EEFD; border-radius:999px; overflow:hidden; }
+  .stat-fill{ height:100%; border-radius:999px; transition:width .4s ease; }
+  .stat.low .stat-track{ animation:pulseWarn 1s ease-in-out infinite; }
+  @keyframes pulseWarn{ 0%,100%{box-shadow:0 0 0 0 rgba(255,90,90,0.0);} 50%{box-shadow:0 0 0 4px rgba(255,90,90,0.25);} }
+
+  .actions{ display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin-bottom:10px; }
+  .action-btn{
+    border:none; background:#F6F4FF; border-radius:16px; padding:11px 4px 7px;
+    display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer;
+    font-family:inherit; font-weight:700; font-size:10.5px; color:var(--ink);
+    transition:transform .12s ease, background .2s ease;
+  }
+  .action-btn .emoji{ font-size:20px; }
+  .action-btn:hover{ background:#ECE7FF; transform:translateY(-2px); }
+  .action-btn:active{ transform:translateY(0) scale(0.96); }
+  .action-btn:disabled{ opacity:0.45; cursor:not-allowed; transform:none; }
+  .action-btn.sleep-active{ background:#DCEBFF; }
+
+  /* nav */
+  .navbar{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:6px;
+    border-top:2px solid #F5F2FF; padding-top:10px; margin-top:4px;
+  }
+  .nav-btn{
+    border:none; background:transparent; padding:6px 2px; border-radius:12px;
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-family:inherit; font-size:10.5px; font-weight:700; color:var(--ink-soft); cursor:pointer;
+  }
+  .nav-btn .emoji{ font-size:19px; }
+  .nav-btn.active{ color:var(--ink); background:#F6F4FF; }
+
+  .section{ min-height:250px; }
+
+  /* shop */
+  .shop-group-title{ font-size:13px; font-weight:800; margin:12px 0 6px; color:var(--ink); }
+  .shop-group-title:first-child{ margin-top:2px; }
+  .shop-item{
+    display:flex; align-items:center; gap:10px; background:#F9F8FF; border-radius:14px;
+    padding:9px 12px; margin-bottom:8px;
+  }
+  .shop-item .emoji{ font-size:22px; width:26px; text-align:center; }
+  .shop-item .info{ flex:1; }
+  .shop-item .item-name{ font-size:13px; font-weight:700; }
+  .shop-item .item-desc{ font-size:11px; color:var(--ink-soft); }
+  .shop-item button{
+    border:none; background:var(--happy); color:#fff; font-weight:800; font-size:11.5px;
+    padding:8px 12px; border-radius:12px; cursor:pointer; white-space:nowrap;
+  }
+  .shop-item button:disabled{ background:#D8D4EE; color:#8B84AB; cursor:not-allowed; }
+  .shop-item button.equipped{ background:#7ED957; }
+  .shop-scroll{ max-height:300px; overflow-y:auto; padding-right:2px; }
+
+  /* game tab */
+  .game-area{
+    position:relative; height:250px; background:linear-gradient(180deg,#EAF6FF,#F7FBFF);
+    border-radius:20px; overflow:hidden; margin-bottom:10px;
+  }
+  .bone{ position:absolute; font-size:26px; top:-30px; cursor:pointer; user-select:none; }
+  .game-hud{
+    position:absolute; top:8px; left:8px; right:8px; display:flex; justify-content:space-between;
+    font-size:12px; font-weight:800; color:var(--ink);
+  }
+  .game-overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(255,255,255,0.85); text-align:center; padding:16px;
+  }
+  .game-overlay h3{ margin:0 0 4px; font-size:17px; }
+  .game-overlay p{ margin:0 0 12px; font-size:12.5px; color:var(--ink-soft); }
+  .big-btn{
+    border:none; padding:11px 22px; border-radius:14px; font-weight:800; font-size:13.5px;
+    color:#fff; background:linear-gradient(90deg,#FF6FA5,#FFB84D,#7ED957,#4FC3E8);
+    background-size:300% 100%; animation:rainbowShift 5s linear infinite; cursor:pointer;
+  }
+  @keyframes rainbowShift{ 0%{background-position:0% 50%;} 100%{background-position:300% 50%;} }
+
+  /* closet */
+  .swatch-row{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; }
+  .swatch{
+    width:78px; display:flex; flex-direction:column; align-items:center; gap:5px;
+    background:#F9F8FF; border-radius:14px; padding:8px; font-size:10.5px; font-weight:700;
+  }
+  .swatch .dot{
+    width:38px; height:38px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 2px #EFEBFF;
+  }
+  .swatch .dot.rainbow{ background:linear-gradient(90deg,#FF6FA5,#FFB84D,#F4E04D,#7ED957,#4FC3E8,#B48CFF); }
+  .swatch button{
+    border:none; font-size:9.5px; font-weight:800; padding:5px 8px; border-radius:9px;
+    background:var(--happy); color:#fff; cursor:pointer; width:100%;
+  }
+  .swatch button:disabled{ background:#D8D4EE; color:#8B84AB; cursor:not-allowed; }
+  .swatch button.equipped{ background:#7ED957; }
+
+  .setup{ text-align:center; }
+  .setup h1{ font-size:22px; margin:0 0 4px; }
+  .setup p{ color:var(--ink-soft); font-size:13px; margin:0 0 16px; }
+  .setup input{
+    width:100%; padding:12px 14px; border-radius:14px; border:2px solid #EFEBFF;
+    font-size:15px; font-family:inherit; margin-bottom:12px; outline:none;
+  }
+  .setup input:focus{ border-color:#C9BEFF; }
+  .setup button{
+    width:100%; padding:12px; border:none; border-radius:14px;
+    background:linear-gradient(90deg,#FF6FA5,#FFB84D,#7ED957,#4FC3E8);
+    background-size:300% 100%; animation:rainbowShift 5s linear infinite;
+    color:#fff; font-weight:800; font-size:15px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="game">
+
+  <div id="setupScreen" class="setup">
+    <h1>🐶 Rainbow Pup</h1>
+    <p>A Pou-style puppy pet: feed it, wash it, play with it, dress it up, and earn coins. What's their name?</p>
+    <input id="nameInput" type="text" maxlength="16" placeholder="e.g. Sprinkle">
+    <button id="startBtn">Bring my pup home</button>
+  </div>
+
+  <div id="mainScreen" class="hidden">
+    <div class="topbar">
+      <div class="name-wrap">
+        <div class="pup-name" id="pupNameLabel">Pup</div>
+        <div class="pup-title" id="pupTitleLabel">New Pup · Lv.1</div>
+        <div class="xp-track"><div class="xp-fill" id="xpFill" style="width:0%;"></div></div>
+      </div>
+      <div class="coins">🪙 <span id="coinCount">0</span></div>
+    </div>
+
+    <div id="sickBanner" class="sick-banner hidden">🤒 <span>Pup is feeling sick — tap for medicine</span></div>
+
+    <!-- HOME -->
+    <div id="tab-home" class="section">
+      <div class="stage" id="stage">
+        <div class="bubble" id="bubble">Woof!</div>
+        <div class="shadow-oval"></div>
+
+        <svg id="pupSvg" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+          <g class="tail fur-group" id="furTail">
+            <path d="M215 175 C 250 150, 260 190, 230 205 C 220 210, 210 195, 215 175 Z" fill="var(--fur-color)"/>
+          </g>
+          <g class="fur-group" id="furMain">
+            <ellipse cx="150" cy="150" rx="18" ry="30" fill="var(--fur-color)"/>
+            <ellipse cx="185" cy="150" rx="18" ry="30" fill="var(--fur-color)"/>
+            <ellipse cx="150" cy="215" rx="88" ry="65" fill="var(--fur-color)"/>
+            <path d="M95 90 C 70 70, 65 130, 95 140 C 105 145, 110 100, 95 90 Z" fill="var(--fur-dark)"/>
+            <path d="M205 90 C 230 70, 235 130, 205 140 C 195 145, 190 100, 205 90 Z" fill="var(--fur-dark)"/>
+            <circle cx="150" cy="120" r="70" fill="var(--fur-color)"/>
+          </g>
+          <ellipse cx="150" cy="148" rx="34" ry="24" fill="#FFF7EE"/>
+          <circle cx="126" cy="112" r="9" fill="#3A3358"/>
+          <circle cx="174" cy="112" r="9" fill="#3A3358"/>
+          <circle cx="123" cy="108" r="2.6" fill="#fff"/>
+          <circle cx="171" cy="108" r="2.6" fill="#fff"/>
+          <ellipse cx="150" cy="140" rx="11" ry="8" fill="#3A3358"/>
+          <path id="mouthPath" d="M132 160 Q150 172 168 160" stroke="#3A3358" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path id="tonguePath" d="M144 163 Q150 178 156 163 Z" fill="#FF9EBB"/>
+        </svg>
+      </div>
+
+      <div class="stats">
+        <div class="stat" id="hungerStat"><div class="stat-icon">🍖</div><div class="stat-track"><div class="stat-fill" id="hungerFill" style="background:var(--hunger); width:100%;"></div></div></div>
+        <div class="stat" id="happyStat"><div class="stat-icon">💗</div><div class="stat-track"><div class="stat-fill" id="happyFill" style="background:var(--happy); width:100%;"></div></div></div>
+        <div class="stat" id="cleanStat"><div class="stat-icon">🫧</div><div class="stat-track"><div class="stat-fill" id="cleanFill" style="background:var(--clean); width:100%;"></div></div></div>
+        <div class="stat" id="energyStat"><div class="stat-icon">⚡</div><div class="stat-track"><div class="stat-fill" id="energyFill" style="background:var(--energy); width:100%;"></div></div></div>
+      </div>
+
+      <div class="actions">
+        <button class="action-btn" id="feedBtn"><span class="emoji">🍖</span>Feed</button>
+        <button class="action-btn" id="playBtn"><span class="emoji">🎾</span>Play</button>
+        <button class="action-btn" id="washBtn"><span class="emoji">🛁</span>Wash</button>
+        <button class="action-btn" id="sleepBtn"><span class="emoji">😴</span>Sleep</button>
+      </div>
+    </div>
+
+    <!-- SHOP -->
+    <div id="tab-shop" class="section hidden">
+      <div class="shop-scroll">
+        <div class="shop-group-title">🍽️ Food</div>
+        <div id="shopFood"></div>
+        <div class="shop-group-title">🧴 Care</div>
+        <div id="shopCare"></div>
+      </div>
+    </div>
+
+    <!-- GAME -->
+    <div id="tab-game" class="section hidden">
+      <div class="game-area" id="gameArea">
+        <div class="game-hud hidden" id="gameHud"><span id="gameScore">Bones: 0</span><span id="gameTime">Time: 20</span></div>
+        <div class="game-overlay" id="gameOverlay">
+          <h3>🦴 Bone Catch</h3>
+          <p>Tap the falling bones before they hit the ground. Each bone caught = coins + XP!</p>
+          <button class="big-btn" id="startGameBtn">Start (20s)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLOSET -->
+    <div id="tab-closet" class="section hidden">
+      <div class="shop-group-title">🎨 Fur Color</div>
+      <div class="swatch-row" id="colorSwatches"></div>
+      <div class="shop-group-title">🏡 Room</div>
+      <div class="swatch-row" id="roomSwatches"></div>
+    </div>
+
+    <div class="navbar">
+      <button class="nav-btn active" data-tab="home"><span class="emoji">🏠</span>Home</button>
+      <button class="nav-btn" data-tab="shop"><span class="emoji">🛍️</span>Shop</button>
+      <button class="nav-btn" data-tab="game"><span class="emoji">🦴</span>Game</button>
+      <button class="nav-btn" data-tab="closet"><span class="emoji">👕</span>Closet</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  // ---------- element refs ----------
+  const setupScreen = document.getElementById('setupScreen');
+  const mainScreen = document.getElementById('mainScreen');
+  const nameInput = document.getElementById('nameInput');
+  const startBtn = document.getElementById('startBtn');
+  const pupNameLabel = document.getElementById('pupNameLabel');
+  const pupTitleLabel = document.getElementById('pupTitleLabel');
+  const xpFill = document.getElementById('xpFill');
+  const coinCountEl = document.getElementById('coinCount');
+  const sickBanner = document.getElementById('sickBanner');
+  const bubble = document.getElementById('bubble');
+  const pupSvg = document.getElementById('pupSvg');
+  const stage = document.getElementById('stage');
+  const mouthPath = document.getElementById('mouthPath');
+  const tonguePath = document.getElementById('tonguePath');
+  const furTail = document.getElementById('furTail');
+  const furMain = document.getElementById('furMain');
+
+  const feedBtn = document.getElementById('feedBtn');
+  const playBtn = document.getElementById('playBtn');
+  const washBtn = document.getElementById('washBtn');
+  const sleepBtn = document.getElementById('sleepBtn');
+
+  const fills = {
+    hunger: document.getElementById('hungerFill'),
+    happy: document.getElementById('happyFill'),
+    clean: document.getElementById('cleanFill'),
+    energy: document.getElementById('energyFill'),
+  };
+  const statRows = {
+    hunger: document.getElementById('hungerStat'),
+    happy: document.getElementById('happyStat'),
+    clean: document.getElementById('cleanStat'),
+    energy: document.getElementById('energyStat'),
+  };
+
+  const navBtns = document.querySelectorAll('.nav-btn');
+  const sections = {
+    home: document.getElementById('tab-home'),
+    shop: document.getElementById('tab-shop'),
+    game: document.getElementById('tab-game'),
+    closet: document.getElementById('tab-closet'),
+  };
+
+  // ---------- data ----------
+  const COLORS = [
+    { id:'brown', label:'Classic', hex:'#FF7CA3', dark:'#F45C8C', price:0 },
+    { id:'black', label:'Midnight', hex:'#5B5570', dark:'#3F3B52', price:60 },
+    { id:'golden', label:'Golden', hex:'#FFC857', dark:'#F0A93A', price:90 },
+    { id:'rainbow', label:'Rainbow', hex:'#FF7CA3', dark:'#F45C8C', price:200, rainbow:true },
+  ];
+  const ROOMS = [
+    { id:'cozy', label:'Cozy Home', price:0, css:'radial-gradient(ellipse at center 65%, #EDE7FF 0%, rgba(237,231,255,0) 70%)' },
+    { id:'beach', label:'Beach', price:80, css:'linear-gradient(180deg, #CFF3FF 0%, #FFF3D0 100%)' },
+    { id:'space', label:'Space', price:120, css:'radial-gradient(ellipse at center 30%, #3B3268 0%, #14102B 75%)' },
+    { id:'candy', label:'Candyland', price:150, css:'linear-gradient(180deg, #FFE1F1 0%, #E4F3FF 100%)' },
+  ];
+  const FOOD_ITEMS = [
+    { id:'kibble', emoji:'🥣', name:'Kibble', desc:'+20 hunger', price:8, effect:s=>{ s.hunger=clamp(s.hunger+20); } },
+    { id:'steak', emoji:'🥩', name:'Steak', desc:'+35 hunger, +8 happiness', price:18, effect:s=>{ s.hunger=clamp(s.hunger+35); s.happy=clamp(s.happy+8); } },
+    { id:'cake', emoji:'🍰', name:'Birthday Cake', desc:'+15 hunger, +15 happiness, a bit messy', price:15, effect:s=>{ s.hunger=clamp(s.hunger+15); s.happy=clamp(s.happy+15); s.clean=clamp(s.clean-5); } },
+  ];
+  const CARE_ITEMS = [
+    { id:'ball', emoji:'🎾', name:'Toy Ball', desc:'+25 happiness, -8 energy', price:10, effect:s=>{ s.happy=clamp(s.happy+25); s.energy=clamp(s.energy-8); } },
+    { id:'bath', emoji:'🧼', name:'Bubble Bath', desc:'Full clean, +5 happiness', price:12, effect:s=>{ s.clean=100; s.happy=clamp(s.happy+5); } },
+    { id:'medicine', emoji:'💊', name:'Medicine', desc:'Cures sickness', price:50, effect:s=>{ s.sick=false; }, sickOnly:true },
+  ];
+
+  // ---------- state ----------
+  const state = {
+    name:'Pup',
+    coins:20,
+    xp:0,
+    level:1,
+    hunger:85, happy:85, clean:85, energy:85,
+    sick:false,
+    sleeping:false,
+    busy:false,
+    color:'brown', ownedColors:['brown'],
+    room:'cozy', ownedRooms:['cozy'],
+    poops:[],
+  };
+  let poopIdSeed = 1;
+
+  function clamp(n){ return Math.max(0, Math.min(100, n)); }
+
+  function stageForLevel(lv){
+    if(lv >= 10) return 'adult';
+    if(lv >= 5) return 'young';
+    return 'puppy';
+  }
+  function titleForLevel(lv){
+    if(lv >= 10) return 'Rainbow Legend';
+    if(lv >= 7) return 'Best Friend';
+    if(lv >= 4) return 'Good Boy';
+    return 'New Pup';
+  }
+  function xpNeeded(lv){ return lv * 40; }
+
+  function addXp(n){
+    state.xp += n;
+    while(state.xp >= xpNeeded(state.level)){
+      state.xp -= xpNeeded(state.level);
+      state.level += 1;
+      state.coins += 10;
+      say("Level up! " + state.name + " is now Lv." + state.level + "! 🎉", 2600);
+    }
+  }
+  function addCoins(n){ state.coins += n; }
+
+  let bubbleTimer = null;
+  function say(text, ms){
+    ms = ms || 2200;
+    bubble.textContent = text;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(()=> bubble.classList.remove('show'), ms);
+  }
+
+  // ---------- render ----------
+  function applyColor(){
+    const c = COLORS.find(x=>x.id===state.color) || COLORS[0];
+    document.documentElement.style.setProperty('--fur-color', c.hex);
+    document.documentElement.style.setProperty('--fur-dark', c.dark);
+    furTail.classList.toggle('rainbow-on', !!c.rainbow);
+    furMain.classList.toggle('rainbow-on', !!c.rainbow);
+  }
+  function applyRoom(){
+    const r = ROOMS.find(x=>x.id===state.room) || ROOMS[0];
+    document.documentElement.style.setProperty('--room-bg', r.css);
+  }
+
+  function updateFace(){
+    if(state.sleeping){
+      mouthPath.setAttribute('d','M138 160 Q150 158 162 160');
+      tonguePath.classList.add('hidden');
+      return;
+    }
+    if(state.sick){
+      mouthPath.setAttribute('d','M134 166 Q150 158 166 166');
+      tonguePath.classList.add('hidden');
+      return;
+    }
+    const avg = (state.hunger + state.happy + state.clean + state.energy) / 4;
+    if(avg < 30){
+      mouthPath.setAttribute('d','M132 168 Q150 156 168 168');
+      tonguePath.classList.add('hidden');
+    } else if(avg < 60){
+      mouthPath.setAttribute('d','M132 162 Q150 168 168 162');
+      tonguePath.classList.add('hidden');
+    } else {
+      mouthPath.setAttribute('d','M130 158 Q150 176 170 158');
+      tonguePath.classList.remove('hidden');
+    }
+  }
+
+  function render(){
+    fills.hunger.style.width = state.hunger + '%';
+    fills.happy.style.width = state.happy + '%';
+    fills.clean.style.width = state.clean + '%';
+    fills.energy.style.width = state.energy + '%';
+
+    statRows.hunger.classList.toggle('low', state.hunger <= 20);
+    statRows.happy.classList.toggle('low', state.happy <= 20);
+    statRows.clean.classList.toggle('low', state.clean <= 20);
+    statRows.energy.classList.toggle('low', state.energy <= 20);
+
+    coinCountEl.textContent = state.coins;
+    pupTitleLabel.textContent = titleForLevel(state.level) + ' · Lv.' + state.level;
+    xpFill.style.width = Math.round((state.xp / xpNeeded(state.level)) * 100) + '%';
+
+    pupSvg.classList.remove('stage-puppy','stage-young','stage-adult');
+    pupSvg.classList.add('stage-' + stageForLevel(state.level));
+    pupSvg.classList.toggle('sick', state.sick);
+
+    sickBanner.classList.toggle('hidden', !state.sick);
+
+    updateFace();
+
+    const disableCare = state.sleeping || state.busy;
+    feedBtn.disabled = disableCare;
+    playBtn.disabled = disableCare;
+    washBtn.disabled = disableCare;
+    sleepBtn.disabled = state.busy;
+
+    sleepBtn.innerHTML = '';
+    const sEmoji = document.createElement('span');
+    sEmoji.className = 'emoji';
+    sEmoji.textContent = state.sleeping ? '⏰' : '😴';
+    sleepBtn.appendChild(sEmoji);
+    sleepBtn.appendChild(document.createTextNode(state.sleeping ? 'Wake' : 'Sleep'));
+    sleepBtn.classList.toggle('sleep-active', state.sleeping);
+
+    renderShop();
+    renderCloset();
+  }
+
+  function popAnim(cls, duration){
+    pupSvg.classList.remove('bounce','shake');
+    void pupSvg.offsetWidth;
+    pupSvg.classList.add(cls);
+    setTimeout(()=> pupSvg.classList.remove(cls), duration);
+  }
+
+  function spawnSparkles(){
+    for(let i=0;i<6;i++){
+      const s = document.createElement('div');
+      s.className = 'sparkle';
+      s.textContent = ['✨','💧','🫧'][Math.floor(Math.random()*3)];
+      s.style.left = (40 + Math.random()*150) + 'px';
+      s.style.bottom = (60 + Math.random()*40) + 'px';
+      s.style.animationDelay = (Math.random()*0.3) + 's';
+      stage.appendChild(s);
+      setTimeout(()=> s.remove(), 1200);
+    }
+  }
+  function spawnHeart(x){
+    const h = document.createElement('div');
+    h.className = 'heart-pop';
+    h.textContent = '❤️';
+    h.style.left = x + 'px';
+    h.style.bottom = '70px';
+    stage.appendChild(h);
+    setTimeout(()=> h.remove(), 1000);
+  }
+
+  let zInterval = null;
+  function startZ(){
+    zInterval = setInterval(()=>{
+      const z = document.createElement('div');
+      z.className = 'zParticle';
+      z.textContent = 'z';
+      z.style.left = (150 + Math.random()*40) + 'px';
+      z.style.bottom = (130 + Math.random()*20) + 'px';
+      stage.appendChild(z);
+      setTimeout(()=> z.remove(), 2500);
+    }, 700);
+  }
+  function stopZ(){
+    clearInterval(zInterval);
+    document.querySelectorAll('.zParticle').forEach(el=>el.remove());
+  }
+
+  // ---------- poop mechanic ----------
+  function spawnPoop(){
+    if(state.poops.length >= 4) return;
+    const id = poopIdSeed++;
+    const x = 40 + Math.random() * 260;
+    state.poops.push({id, x});
+    const el = document.createElement('div');
+    el.className = 'poop';
+    el.textContent = '💩';
+    el.style.left = x + 'px';
+    el.dataset.id = id;
+    el.addEventListener('click', ()=> cleanPoop(id, el));
+    stage.appendChild(el);
+  }
+  function cleanPoop(id, el){
+    state.poops = state.poops.filter(p=>p.id !== id);
+    el.remove();
+    state.clean = clamp(state.clean + 4);
+    addCoins(1);
+    render();
+  }
+
+  // ---------- messages ----------
+  const feedLines = ["Nom nom nom!", "Yummy! Thank you!", "Best meal ever!", "So good!"];
+  const playLines = ["Wheee! Again!", "Best. Day. Ever!", "Catch me if you can!", "Tail-wagging time!"];
+  const washLines = ["Squeaky clean!", "Bubbles everywhere!", "So fresh!", "Bath time bliss!"];
+  const sleepLines = ["Zzz... sweet dreams...", "So sleepy... goodnight!"];
+  const wakeLines = ["Good morning! Feeling great!", "Yawn... ready to play!"];
+  const sickLines = ["I don't feel so good...", "*sniffle* ...need medicine..."];
+  const lowLines = {
+    hunger: "My tummy is rumbling...",
+    happy: "I'm feeling a little lonely...",
+    clean: "I could use a bath...",
+    energy: "So sleepy... I need rest..."
+  };
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  // ---------- actions ----------
+  function doAction(kind){
+    if(state.busy || state.sleeping) return;
+    state.busy = true;
+    const happyGain = state.sick ? 0.5 : 1;
+
+    if(kind === 'feed'){
+      state.hunger = clamp(state.hunger + 28);
+      state.happy = clamp(state.happy + Math.round(3*happyGain));
+      popAnim('bounce', 500);
+      say(pick(feedLines));
+      addCoins(1); addXp(5);
+    } else if(kind === 'play'){
+      state.happy = clamp(state.happy + Math.round(25*happyGain));
+      state.energy = clamp(state.energy - 12);
+      state.hunger = clamp(state.hunger - 5);
+      popAnim('bounce', 500);
+      say(pick(playLines));
+      addCoins(1); addXp(5);
+    } else if(kind === 'wash'){
+      state.clean = 100;
+      state.happy = clamp(state.happy + Math.round(5*happyGain));
+      popAnim('shake', 400);
+      spawnSparkles();
+      say(pick(washLines));
+      addCoins(1); addXp(5);
+    }
+
+    render();
+    setTimeout(()=>{ state.busy = false; render(); }, 550);
+  }
+
+  function toggleSleep(){
+    if(state.busy) return;
+    state.sleeping = !state.sleeping;
+    if(state.sleeping){
+      pupSvg.classList.add('zzz');
+      startZ();
+      say(pick(sleepLines), 2000);
+    } else {
+      pupSvg.classList.remove('zzz');
+      stopZ();
+      say(pick(wakeLines), 2000);
+      addCoins(1); addXp(5);
+    }
+    render();
+  }
+
+  pupSvg.addEventListener('click', (e)=>{
+    if(state.sleeping) return;
+    state.happy = clamp(state.happy + 2);
+    const rect = stage.getBoundingClientRect();
+    spawnHeart((e.clientX - rect.left) || 150);
+    render();
+  });
+
+  feedBtn.addEventListener('click', ()=> doAction('feed'));
+  playBtn.addEventListener('click', ()=> doAction('play'));
+  washBtn.addEventListener('click', ()=> doAction('wash'));
+  sleepBtn.addEventListener('click', toggleSleep);
+  sickBanner.addEventListener('click', ()=> switchTab('shop'));
+
+  // ---------- decay loop ----------
+  let lastWarn = 0;
+  let poopTimerAcc = 0;
+  setInterval(()=>{
+    if(state.sleeping){
+      state.energy = clamp(state.energy + 6);
+      state.hunger = clamp(state.hunger - 1);
+      state.clean = clamp(state.clean - 0.5);
+      if(state.energy >= 100) toggleSleep();
+    } else {
+      state.hunger = clamp(state.hunger - 2);
+      state.happy = clamp(state.happy - (state.sick ? 3 : 1.5));
+      state.clean = clamp(state.clean - (1 + state.poops.length*0.5));
+      state.energy = clamp(state.energy - 1);
+
+      poopTimerAcc += 1;
+      if(poopTimerAcc >= 4 && Math.random() < 0.4){
+        spawnPoop();
+        poopTimerAcc = 0;
+      }
+
+      if(!state.sick && (state.hunger <= 5 || state.clean <= 5 || state.energy <= 5) && Math.random() < 0.25){
+        state.sick = true;
+        say(pick(sickLines), 2600);
+      }
+
+      const now = Date.now();
+      if(!state.sick && now - lastWarn > 6000){
+        const lows = [];
+        if(state.hunger <= 20) lows.push('hunger');
+        if(state.happy <= 20) lows.push('happy');
+        if(state.clean <= 20) lows.push('clean');
+        if(state.energy <= 20) lows.push('energy');
+        if(lows.length){ say(lowLines[pick(lows)], 2400); lastWarn = now; }
+      }
+    }
+    render();
+  }, 3000);
+
+  // ---------- shop ----------
+  function buildShopItem(item, isSickOnlyGate){
+    const row = document.createElement('div');
+    row.className = 'shop-item';
+    const disabled = item.sickOnly ? !state.sick : (state.coins < item.price);
+    row.innerHTML =
+      '<div class="emoji">'+item.emoji+'</div>' +
+      '<div class="info"><div class="item-name">'+item.name+'</div><div class="item-desc">'+item.desc+'</div></div>' +
+      '<button '+(disabled?'disabled':'')+'>'+item.price+' 🪙</button>';
+    row.querySelector('button').addEventListener('click', ()=>{
+      if(state.coins < item.price) return;
+      if(item.sickOnly && !state.sick) return;
+      state.coins -= item.price;
+      item.effect(state);
+      addXp(4);
+      say(item.name + ' used!');
+      render();
+    });
+    return row;
+  }
+  function renderShop(){
+    const foodWrap = document.getElementById('shopFood');
+    const careWrap = document.getElementById('shopCare');
+    foodWrap.innerHTML = '';
+    careWrap.innerHTML = '';
+    FOOD_ITEMS.forEach(item=> foodWrap.appendChild(buildShopItem(item)));
+    CARE_ITEMS.forEach(item=> careWrap.appendChild(buildShopItem(item)));
+  }
+
+  // ---------- closet ----------
+  function renderCloset(){
+    const colorWrap = document.getElementById('colorSwatches');
+    const roomWrap = document.getElementById('roomSwatches');
+    colorWrap.innerHTML = '';
+    roomWrap.innerHTML = '';
+
+    COLORS.forEach(c=>{
+      const owned = state.ownedColors.includes(c.id);
+      const equipped = state.color === c.id;
+      const el = document.createElement('div');
+      el.className = 'swatch';
+      const dotStyle = c.rainbow ? '' : 'background:'+c.hex+';';
+      el.innerHTML =
+        '<div class="dot '+(c.rainbow?'rainbow':'')+'" style="'+dotStyle+'"></div>' +
+        '<div>'+c.label+'</div>' +
+        '<button>'+(equipped ? 'Equipped' : (owned ? 'Equip' : c.price+' 🪙')) +'</button>';
+      const btn = el.querySelector('button');
+      btn.disabled = equipped;
+      btn.classList.toggle('equipped', equipped);
+      btn.addEventListener('click', ()=>{
+        if(owned){ state.color = c.id; applyColor(); render(); return; }
+        if(state.coins < c.price) return;
+        state.coins -= c.price;
+        state.ownedColors.push(c.id);
+        state.color = c.id;
+        applyColor();
+        say('New look unlocked: ' + c.label + '!');
+        render();
+      });
+      colorWrap.appendChild(el);
+    });
+
+    ROOMS.forEach(r=>{
+      const owned = state.ownedRooms.includes(r.id);
+      const equipped = state.room === r.id;
+      const el = document.createElement('div');
+      el.className = 'swatch';
+      el.innerHTML =
+        '<div class="dot" style="background:'+r.css+';"></div>' +
+        '<div>'+r.label+'</div>' +
+        '<button>'+(equipped ? 'Equipped' : (owned ? 'Equip' : r.price+' 🪙')) +'</button>';
+      const btn = el.querySelector('button');
+      btn.disabled = equipped;
+      btn.classList.toggle('equipped', equipped);
+      btn.addEventListener('click', ()=>{
+        if(owned){ state.room = r.id; applyRoom(); render(); return; }
+        if(state.coins < r.price) return;
+        state.coins -= r.price;
+        state.ownedRooms.push(r.id);
+        state.room = r.id;
+        applyRoom();
+        say('New room unlocked: ' + r.label + '!');
+        render();
+      });
+      roomWrap.appendChild(el);
+    });
+  }
+
+  // ---------- mini game: Bone Catch ----------
+  const gameArea = document.getElementById('gameArea');
+  const gameOverlay = document.getElementById('gameOverlay');
+  const gameHud = document.getElementById('gameHud');
+  const gameScoreEl = document.getElementById('gameScore');
+  const gameTimeEl = document.getElementById('gameTime');
+  const startGameBtn = document.getElementById('startGameBtn');
+
+  let gameRunning = false;
+  let gameScore = 0;
+  let gameTimeLeft = 20;
+  let spawnLoop = null;
+  let timerLoop = null;
+  let fallLoops = [];
+
+  function startGame(){
+    gameRunning = true;
+    gameScore = 0;
+    gameTimeLeft = 20;
+    gameOverlay.classList.add('hidden');
+    gameHud.classList.remove('hidden');
+    gameScoreEl.textContent = 'Bones: 0';
+    gameTimeEl.textContent = 'Time: 20';
+    document.querySelectorAll('.bone').forEach(b=>b.remove());
+    fallLoops = [];
+
+    spawnLoop = setInterval(spawnBone, 700);
+    timerLoop = setInterval(()=>{
+      gameTimeLeft -= 1;
+      gameTimeEl.textContent = 'Time: ' + gameTimeLeft;
+      if(gameTimeLeft <= 0) endGame();
+    }, 1000);
+  }
+
+  function spawnBone(){
+    if(!gameRunning) return;
+    const areaWidth = gameArea.clientWidth;
+    const bone = document.createElement('div');
+    bone.className = 'bone';
+    bone.textContent = '🦴';
+    const x = 16 + Math.random() * (areaWidth - 48);
+    bone.style.left = x + 'px';
+    bone.style.top = '-30px';
+    gameArea.appendChild(bone);
+
+    let top = -30;
+    const speed = 2.2 + Math.random()*1.6;
+    const fallId = setInterval(()=>{
+      top += speed;
+      bone.style.top = top + 'px';
+      if(top > gameArea.clientHeight){
+        clearInterval(fallId);
+        bone.remove();
+      }
+    }, 16);
+    fallLoops.push(fallId);
+
+    bone.addEventListener('click', ()=>{
+      clearInterval(fallId);
+      bone.remove();
+      gameScore += 1;
+      gameScoreEl.textContent = 'Bones: ' + gameScore;
+    });
+  }
+
+  function endGame(){
+    gameRunning = false;
+    clearInterval(spawnLoop);
+    clearInterval(timerLoop);
+    fallLoops.forEach(id=> clearInterval(id));
+    document.querySelectorAll('.bone').forEach(b=>b.remove());
+    gameHud.classList.add('hidden');
+
+    const earnedCoins = gameScore * 2;
+    addCoins(earnedCoins);
+    addXp(gameScore * 3);
+    render();
+
+    gameOverlay.classList.remove('hidden');
+    gameOverlay.innerHTML =
+      '<h3>🦴 Bone Catch — Done!</h3>' +
+      '<p>You caught '+gameScore+' bones and earned '+earnedCoins+' 🪙 coins!</p>' +
+      '<button class="big-btn" id="playAgainBtn">Play Again</button>';
+    document.getElementById('playAgainBtn').addEventListener('click', startGame);
+  }
+
+  startGameBtn.addEventListener('click', startGame);
+
+  // ---------- tab nav ----------
+  function switchTab(tab){
+    Object.keys(sections).forEach(k=>{
+      sections[k].classList.toggle('hidden', k !== tab);
+    });
+    navBtns.forEach(btn=> btn.classList.toggle('active', btn.dataset.tab === tab));
+  }
+  navBtns.forEach(btn=>{
+    btn.addEventListener('click', ()=> switchTab(btn.dataset.tab));
+  });
+
+  // ---------- startup ----------
+  startBtn.addEventListener('click', ()=>{
+    const name = (nameInput.value || 'Pup').trim().slice(0,16) || 'Pup';
+    state.name = name;
+    pupNameLabel.textContent = name;
+    setupScreen.classList.add('hidden');
+    mainScreen.classList.remove('hidden');
+    applyColor();
+    applyRoom();
+    render();
+    say("Woof! Hi, I'm " + name + "!", 2600);
+  });
+  nameInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') startBtn.click(); });
+
+})();
+</script>
+
+</body>
+</html>
